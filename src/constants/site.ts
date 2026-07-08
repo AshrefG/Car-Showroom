@@ -16,6 +16,13 @@ export const SITE = {
     "Independent concept experience. Not affiliated with or endorsed by BMW AG.",
 } as const;
 
+/**
+ * Only "production" is indexable. Staging and local builds must never
+ * rank; see docs/deployment.md and docs/branching.md for the
+ * branch-to-environment mapping this reads from.
+ */
+export const IS_PRODUCTION_DEPLOY = process.env.NEXT_PUBLIC_ENV === "production";
+
 export const DEALERSHIP = {
   // TODO: verify against the official importer before production.
   name: "Ben Jemaa Motors",

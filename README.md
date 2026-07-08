@@ -55,6 +55,10 @@ then wire `image` in `src/constants/vehicles.ts`.
 | `npm run db:push` | Sync Prisma schema to DB |
 | `npm run db:seed` | Seed range + roles + dealership |
 
+## Branching and environments
+
+`main` is production; `dev` is staging. Everything merges into `dev` first, gets verified there, then goes to `main` via PR. See [docs/branching.md](docs/branching.md) and [docs/deployment.md](docs/deployment.md).
+
 ## Documentation
 
-Start with [docs/overview.md](docs/overview.md). Architecture, performance, SEO, security, database and design-system docs live in [docs/](docs/). AI-assistant context lives in [CLAUDE.md](CLAUDE.md), [ai_context.md](ai_context.md) and [prompts/](prompts/).
+Start with [docs/overview.md](docs/overview.md). Architecture, performance, SEO, security, database and design-system docs live in [docs/](docs/). The path from here to a live deployment is tracked in [docs/roadmap.md](docs/roadmap.md) (Phase 0). AI-assistant context lives in [CLAUDE.md](CLAUDE.md), [ai_context.md](ai_context.md) and [prompts/](prompts/).
