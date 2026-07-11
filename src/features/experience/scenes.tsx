@@ -3,6 +3,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import {
   motion,
+  transform,
   useTransform,
   type MotionValue,
 } from "framer-motion";
@@ -64,16 +65,18 @@ interface OverlayProps {
 function SceneOverlay({ range, children, className, holdStart, holdEnd }: OverlayProps) {
   const progress = useTrack();
   const fade = 0.045;
+  const keyframes = [range.start, range.start + fade, range.end - fade, range.end];
 
+  // Function form on purpose: the array form gets promoted to a WAAPI
+  // scroll-linked animation, whose timeline disagrees with useScroll on
+  // a target taller than the viewport - overlays ghost at ~0.4 opacity.
   const opacity = useTransform(
     progress,
-    [range.start, range.start + fade, range.end - fade, range.end],
-    [holdStart ? 1 : 0, 1, 1, holdEnd ? 1 : 0],
+    transform(keyframes, [holdStart ? 1 : 0, 1, 1, holdEnd ? 1 : 0]),
   );
   const y = useTransform(
     progress,
-    [range.start, range.start + fade, range.end - fade, range.end],
-    [holdStart ? 0 : 36, 0, 0, holdEnd ? 0 : -36],
+    transform(keyframes, [holdStart ? 0 : 36, 0, 0, holdEnd ? 0 : -36]),
   );
   const pointerEvents = useTransform(opacity, (v) =>
     v > 0.35 ? ("auto" as const) : ("none" as const),

@@ -43,8 +43,10 @@ export function SpeedLines() {
     [],
   );
 
-  useFrame((_, delta) => {
+  useFrame((_, rawDelta) => {
     if (!group.current) return;
+    // Clamp: a resume frame after the paused frameloop has a huge delta.
+    const delta = Math.min(rawDelta, 0.05);
     const p = trackProgress.current;
     const intensity =
       mapRange(p, 0.68, 0.73, 0, 1) * (1 - mapRange(p, 0.84, 0.89, 0, 1));
