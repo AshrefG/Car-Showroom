@@ -36,40 +36,58 @@ const KEYS: CameraKey[] = [
   { t: 1.0, position: [2.9, 1.05, 5.2], look: [0, 0.55, 0] }, // beauty shot
 ];
 
-function easeInOut(t: number) {
-  return t * t * (3 - 2 * t);
-}
-
 export function CameraRig() {
   const targetPos = useMemo(() => new THREE.Vector3(), []);
   const targetLook = useMemo(() => new THREE.Vector3(), []);
   const currentLook = useRef(new THREE.Vector3(0, 0.6, 0));
-  const a = useMemo(() => new THREE.Vector3(), []);
-  const b = useMemo(() => new THREE.Vector3(), []);
+
+  // C1-continuous splines through the keyframes: the camera never
+  // decelerates to a stop at a key, which read as scroll stutter.
+  const positionCurve = useMemo(
+    () =>
+      new THREE.CatmullRomCurve3(
+        KEYS.map((k) => new THREE.Vector3(...k.position)),
+        false,
+        "centripetal",
+      ),
+    [],
+  );
+  const lookCurve = useMemo(
+    () =>
+      new THREE.CatmullRomCurve3(
+        KEYS.map((k) => new THREE.Vector3(...k.look)),
+        false,
+        "centripetal",
+      ),
+    [],
+  );
 
   useFrame((state, delta) => {
+    // Frameloop pauses out of view; clamp so the resume frame can't jump.
+    const dt = Math.min(delta, 0.05);
     const p = clamp(trackProgress.current, 0, 1);
 
-    // Locate the active segment.
+    // Map track progress to curve parameter via the keyframe times.
     let i = 0;
     while (i < KEYS.length - 2 && KEYS[i + 1]!.t < p) i += 1;
     const from = KEYS[i]!;
     const to = KEYS[i + 1]!;
     const span = Math.max(to.t - from.t, 1e-5);
-    const local = easeInOut(clamp((p - from.t) / span, 0, 1));
+    const local = clamp((p - from.t) / span, 0, 1);
+    const u = (i + local) / (KEYS.length - 1);
 
-    targetPos.copy(a.set(...from.position)).lerp(b.set(...to.position), local);
-    targetLook.copy(a.set(...from.look)).lerp(b.set(...to.look), local);
+    positionCurve.getPoint(u, targetPos);
+    lookCurve.getPoint(u, targetLook);
 
     // Damped follow: scroll jitter never reaches the lens.
     const lambda = 4.5;
-    state.camera.position.x = THREE.MathUtils.damp(state.camera.position.x, targetPos.x, lambda, delta);
-    state.camera.position.y = THREE.MathUtils.damp(state.camera.position.y, targetPos.y, lambda, delta);
-    state.camera.position.z = THREE.MathUtils.damp(state.camera.position.z, targetPos.z, lambda, delta);
+    state.camera.position.x = THREE.MathUtils.damp(state.camera.position.x, targetPos.x, lambda, dt);
+    state.camera.position.y = THREE.MathUtils.damp(state.camera.position.y, targetPos.y, lambda, dt);
+    state.camera.position.z = THREE.MathUtils.damp(state.camera.position.z, targetPos.z, lambda, dt);
 
-    currentLook.current.x = THREE.MathUtils.damp(currentLook.current.x, targetLook.x, lambda, delta);
-    currentLook.current.y = THREE.MathUtils.damp(currentLook.current.y, targetLook.y, lambda, delta);
-    currentLook.current.z = THREE.MathUtils.damp(currentLook.current.z, targetLook.z, lambda, delta);
+    currentLook.current.x = THREE.MathUtils.damp(currentLook.current.x, targetLook.x, lambda, dt);
+    currentLook.current.y = THREE.MathUtils.damp(currentLook.current.y, targetLook.y, lambda, dt);
+    currentLook.current.z = THREE.MathUtils.damp(currentLook.current.z, targetLook.z, lambda, dt);
 
     state.camera.lookAt(currentLook.current);
   });

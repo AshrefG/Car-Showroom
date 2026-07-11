@@ -17,7 +17,7 @@ import { mapRange } from "@/lib/utils";
  * Car convention: front faces +Z, driver side +X.
  */
 
-const CAR_MODEL_URL = process.env.NEXT_PUBLIC_CAR_MODEL_URL;
+const CAR_MODEL_URL = process.env.NEXT_PUBLIC_CAR_MODEL_URL ?? "/models/bmw.glb";
 
 export function CarModel() {
   const group = useRef<THREE.Group>(null);
@@ -64,8 +64,50 @@ function driveIntensity(p: number) {
 
 function GltfCar({ url }: { url: string }) {
   const { scene } = useGLTF(url);
+  const paintId = useExperienceStore((s) => s.paint);
+  const paintHex =
+    PAINTS.find((paint) => paint.id === paintId)?.hex ?? "#1866B4";
+
+  // Same car-paint recipe as the concept car, driven by the configurator.
+  const paint = useMemo(
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        metalness: 0.85,
+        roughness: 0.32,
+        clearcoat: 1,
+        clearcoatRoughness: 0.12,
+        envMapIntensity: 1.4,
+      }),
+    [],
+  );
+  paint.color.set(paintHex);
+
+  // Normalize once: real-car scale, wheels on the floor, centered on origin.
+  // Guarded: StrictMode re-runs the memo against the already-scaled scene.
+  useMemo(() => {
+    if (scene.userData.normalized) return;
+    scene.userData.normalized = true;
+    const box = new THREE.Box3().setFromObject(scene);
+    const size = box.getSize(new THREE.Vector3());
+    scene.scale.setScalar(4.8 / Math.max(size.x, size.z));
+    const scaled = new THREE.Box3().setFromObject(scene);
+    const center = scaled.getCenter(new THREE.Vector3());
+    scene.position.set(-center.x, -scaled.min.y, -center.z);
+    scene.traverse((obj) => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      const mesh = obj as THREE.Mesh;
+      mesh.castShadow = true;
+      const name = ((mesh.material as THREE.Material | undefined)?.name ?? "").toLowerCase();
+      // The painted shell of this model: white base coat, livery decal
+      // overlay, and the inner body panels.
+      if (/zx1|white4|livery|body/.test(name)) mesh.material = paint;
+    });
+  }, [scene, paint]);
+
   return <primitive object={scene} />;
 }
+
+useGLTF.preload("/models/bmw.glb");
 
 /* ------------------------------------------------------------------ */
 /* Procedural concept silhouette                                       */
@@ -359,7 +401,8 @@ function Wheel({ position }: { position: [number, number, number] }) {
     if (!wheel.current) return;
     const p = trackProgress.current;
     const speed = 2 + driveIntensity(p) * 42;
-    wheel.current.rotation.x -= speed * delta;
+    // Clamp: the frameloop pauses out of view; a resume frame has a huge delta.
+    wheel.current.rotation.x -= speed * Math.min(delta, 0.05);
   });
 
   return (
